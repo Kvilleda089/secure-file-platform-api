@@ -1,24 +1,17 @@
-import 'dotenv/config';
-import * as joi from 'joi';
+import * as Joi from 'joi';
 
-interface EnVars {
+export interface EnvironmentVariables {
+  NODE_ENV: 'development' | 'test' | 'production';
   PORT: number;
+  LOG_LEVEL: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 }
 
-const envsSchema = joi
-  .object({
-    PORT: joi.number().required(),
-  })
-  .unknown(true);
-
-const result = envsSchema.validate(process.env);
-
-if (result.error) {
-  throw new Error(`Config validation error: ${result.error.message}`);
-}
-
-const envVars = result.value as EnVars;
-
-export const env = {
-  port: envVars.PORT,
-};
+export const envValidationSchema = Joi.object<EnvironmentVariables>({
+  NODE_ENV: Joi.string()
+    .valid('development', 'test', 'production')
+    .default('development'),
+  PORT: Joi.number().port().default(3000),
+  LOG_LEVEL: Joi.string()
+    .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
+    .default('info'),
+});

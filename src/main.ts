@@ -1,13 +1,17 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { Logger } from '@nestjs/common';
-import { env } from './config/envs';
+import { ConfigService } from '@nestjs/config';
+import { AppModule } from './app.module';
+import { EnvironmentVariables } from './config/envs';
 
 async function bootstrap() {
   const logger = new Logger('Secure-File-Platform-API');
   const app = await NestFactory.create(AppModule);
+  const config =
+    app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+  const port = config.get('PORT', { infer: true });
 
-  await app.listen(env.port);
-  logger.log(`Secure File Platform API running on port ${env.port}`);
+  await app.listen(port);
+  logger.log(`Secure File Platform API running on port ${port}`);
 }
 void bootstrap();
