@@ -8,6 +8,6 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   await app.listen(env.port);
-  logger.log(`API Rerservaciones running on port ${env.port}`);
+  logger.log(`Secure File Platform API running on port ${env.port}`);
 }
 void bootstrap();
