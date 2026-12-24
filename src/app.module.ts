@@ -6,6 +6,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './database/prisma.module';
 import { RoleModule } from './modules/role/role.module';
 import { AreaModule } from './modules/area/area.module';
+import { UserModule } from './modules/user/user.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { AreaModule } from './modules/area/area.module';
     HealthModule,
     RoleModule,
     AreaModule,
+    UserModule,
   ],
   controllers: [],
   providers: [],
