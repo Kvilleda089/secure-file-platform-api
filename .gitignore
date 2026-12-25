@@ -37,10 +37,8 @@ lerna-debug.log*
 
 # dotenv environment variable files
 .env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
+.env.*
+!.env.example
 
 # temp directory
 .temp
@@ -61,3 +59,7 @@ dist/
 skills-lock.json
 src/generated/prisma/
 tsconfig.build.tsbuildinfo
+
+# archivos cargados por los usuarios (almacenamiento local)
+/storage/
+/uploads/
