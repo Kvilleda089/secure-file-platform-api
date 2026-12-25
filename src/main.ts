@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
@@ -8,9 +9,15 @@ import { PrismaExceptionFilter } from './database/common/prisma-exception.filter
 async function bootstrap() {
   const logger = new Logger('Secure-File-Platform-API');
   const app = await NestFactory.create(AppModule);
+  app.use(helmet());
   const config =
     app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
   const port = config.get('PORT', { infer: true });
+
+  app.enableCors({
+    origin: config.get('CORS_ORIGINS', { infer: true }).split(','),
+    credentials: true,
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({
