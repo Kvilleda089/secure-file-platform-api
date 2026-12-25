@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { ResponseDto } from 'src/common/dto';
 import { PrismaService } from 'src/database/prisma.service';
@@ -13,6 +17,7 @@ export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
   async execute({
     userId,
     data,
+    actorId,
   }: UpdateUserCommand): Promise<ResponseDto<UserResponse>> {
     const { roleId, areaId, managedAreaIds, ...userData } = data;
 
@@ -21,6 +26,13 @@ export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
       include: { managedAreas: true },
     });
     if (!current) throw new NotFoundException('El usuario no existe');
+
+    const changesOwnRole = roleId !== undefined && roleId !== current.roleId;
+    if (current.id === actorId && (data.isActive === false || changesOwnRole)) {
+      throw new ForbiddenException(
+        'No puedes desactivarte ni cambiar tu propio rol',
+      );
+    }
 
     const changesAssignment =
       roleId !== undefined ||
@@ -64,10 +76,19 @@ export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
       };
     }
 
-    const user = await this.prismaService.user.update({
-      where: { id: userId },
-      data: { ...userData, ...assignment },
-      select: userSelect,
+    const user = await this.prismaService.$transaction(async (tx) => {
+      if (data.isActive === false) {
+        await tx.session.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+
+      return tx.user.update({
+        where: { id: userId },
+        data: { ...userData, ...assignment },
+        select: userSelect,
+      });
     });
 
     return {

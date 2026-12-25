@@ -15,7 +15,10 @@ import { UpdateRoleCommand } from '../command/impl/update-role.command';
 import { CreateRoleDto, UpdateRoleDto } from '../domain';
 import { GetAllRoleQuery } from '../query/impl/get-all-role.query';
 import { GetRoleByIdQuery } from '../query/impl/get-role-by-id.query';
+import { RequirePermission } from 'src/modules/auth/decorators/require-permission.decorator';
+import { Permission } from 'src/common/permissions/permissions.policy';
 
+@RequirePermission(Permission.MANAGE_ROLES)
 @Controller('roles')
 export class RoleController {
   constructor(

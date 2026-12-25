@@ -15,7 +15,12 @@ import { GetAllUserQuery } from '../query/impl/get-all-user.query';
 import { GetUserByIdQuery } from '../query/impl/get-user-by-id.query';
 import { CreateUserDto, UpdateUserDto } from '../domain';
 import { UpdateUserCommand } from '../command/impl/update-user.command';
+import { RequirePermission } from 'src/modules/auth/decorators/require-permission.decorator';
+import { Permission } from 'src/common/permissions/permissions.policy';
+import { CurrentUser } from 'src/modules/auth/decorators/current-user.decorator';
+import type { AuthUser } from 'src/modules/auth/domain';
 
+@RequirePermission(Permission.MANAGE_USERS)
 @Controller('users')
 export class UserController {
   constructor(
@@ -42,7 +47,8 @@ export class UserController {
   updateUser(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() data: UpdateUserDto,
+    @CurrentUser() actor: AuthUser,
   ) {
-    return this.commandBus.execute(new UpdateUserCommand(id, data));
+    return this.commandBus.execute(new UpdateUserCommand(id, data, actor.id));
   }
 }

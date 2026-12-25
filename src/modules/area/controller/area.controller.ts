@@ -15,7 +15,10 @@ import { UpdateAreaCommand } from '../command/impl/update-area.command';
 import { CreateAreaDto, UpdateAreaDto } from '../domain';
 import { GetAllAreaQuery } from '../query/impl/get-all-area.query';
 import { GetAreaByIdQuery } from '../query/impl/get-area-by-id.query';
+import { Permission } from 'src/common/permissions/permissions.policy';
+import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
 
+@RequirePermission(Permission.MANAGE_AREAS)
 @Controller('areas')
 export class AreaController {
   constructor(

@@ -5,5 +5,6 @@ export class UpdateUserCommand implements ICommand {
   constructor(
     public readonly userId: string,
     public readonly data: UpdateUserDto,
+    public readonly actorId: string,
   ) {}
 }
