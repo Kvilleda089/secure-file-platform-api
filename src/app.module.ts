@@ -7,6 +7,7 @@ import { PrismaModule } from './database/prisma.module';
 import { RoleModule } from './modules/role/role.module';
 import { AreaModule } from './modules/area/area.module';
 import { UserModule } from './modules/user/user.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { UserModule } from './modules/user/user.module';
     RoleModule,
     AreaModule,
     UserModule,
+    AuthModule,
   ],
   controllers: [],
   providers: [],
