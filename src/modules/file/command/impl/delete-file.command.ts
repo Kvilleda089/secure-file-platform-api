@@ -1,5 +1,5 @@
 import { ICommand } from '@nestjs/cqrs';
-import type { AuthUser } from 'src/modules/auth/domain/auth-user';
+import type { AuthUser } from 'src/modules/auth/domain/interface/auth-user';
 
 export class DeleteFileCommand implements ICommand {
   constructor(

@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from 'src/database/prisma.service';
 import { IS_PUBLIC } from '../decorators/public.decorator';
-import { AuthRequest } from '../domain/auth-user';
+import { AuthRequest } from '../domain/interface/auth-user';
 import { hashToken, SESSION_COOKIE } from '../domain/helpers/session.helper';
 
 @Injectable()

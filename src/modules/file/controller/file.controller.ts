@@ -18,7 +18,7 @@ import type { Request } from 'express';
 import { basename } from 'node:path';
 import type {} from 'multer';
 import { CurrentUser } from 'src/modules/auth/decorators/current-user.decorator';
-import type { AuthUser } from 'src/modules/auth/domain/auth-user';
+import type { AuthUser } from 'src/modules/auth/domain/interface/auth-user';
 import { UploadFileCommand } from '../command/impl/upload-file.command';
 import { MAX_FILE_SIZE } from '../domain/helpers/file-type.helper';
 import { GetFilesDto } from '../domain';

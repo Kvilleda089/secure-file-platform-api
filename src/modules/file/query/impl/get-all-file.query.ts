@@ -1,5 +1,5 @@
 import { IQuery } from '@nestjs/cqrs';
-import type { AuthUser } from 'src/modules/auth/domain/auth-user';
+import type { AuthUser } from 'src/modules/auth/domain/interface/auth-user';
 import { GetFilesDto } from '../../domain/dtos/get-files.dto';
 
 export class GetAllFileQuery implements IQuery {

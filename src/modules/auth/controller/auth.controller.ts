@@ -9,11 +9,10 @@ import {
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import type { Request, Response } from 'express';
-import { LoginResult } from '../command/handler/login.command.handler';
 import { LoginCommand } from '../command/impl/login.command';
 import { LogoutCommand } from '../command/impl/logout.command';
 import { LoginDto } from '../domain/dtos/login.dto';
-import type { AuthUser } from '../domain/auth-user';
+import type { AuthUser } from '../domain/interface/auth-user';
 import {
   cookieOptions,
   SESSION_COOKIE,
@@ -21,6 +20,7 @@ import {
 } from '../domain/helpers/session.helper';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { Public } from '../decorators/public.decorator';
+import type { LoginResult } from '../domain';
 
 @Controller('auth')
 export class AuthController {
