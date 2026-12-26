@@ -2,6 +2,8 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Header,
+  Param,
   Post,
   Query,
   Req,
@@ -19,6 +21,13 @@ import { UploadFileCommand } from '../command/impl/upload-file.command';
 import { MAX_FILE_SIZE } from '../domain/helpers/file-type.helper';
 import { GetFilesDto } from '../domain';
 import { GetAllFileQuery } from '../query/impl/get-all-file.query';
+import { GetFileContentQuery } from '../query/impl/get-file-content.query';
+import { toStreamableFile } from '../domain/helpers/streamable-file.helper';
+import {
+  DISPOSITIONS,
+  FileContentParamsDto,
+} from '../domain/dtos/file-content-params.dto';
+import { FileContent } from '../domain/interface/file-content.interface';
 
 @Controller('files')
 export class FileController {
@@ -55,5 +64,19 @@ export class FileController {
   @Get()
   getAllFile(@Query() filters: GetFilesDto, @CurrentUser() user: AuthUser) {
     return this.queryBus.execute(new GetAllFileQuery(filters, user));
+  }
+
+  @Get(':id/:action')
+  @Header('Cache-Control', 'no-store')
+  async getFileContent(
+    @Param() { id, action }: FileContentParamsDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    const query = new GetFileContentQuery(id, user, req.ip ?? '0.0.0.0');
+    const file = await this.queryBus.execute<GetFileContentQuery, FileContent>(
+      query,
+    );
+    return toStreamableFile(file, DISPOSITIONS[action]);
   }
 }
