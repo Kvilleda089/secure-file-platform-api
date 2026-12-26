@@ -8,6 +8,8 @@ import { RoleModule } from './modules/role/role.module';
 import { AreaModule } from './modules/area/area.module';
 import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { StorageModule } from './storage/storage.module';
+import { FileModule } from './modules/file/file.module';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { AuthModule } from './modules/auth/auth.module';
     AreaModule,
     UserModule,
     AuthModule,
+    FileModule,
+    StorageModule,
   ],
   controllers: [],
   providers: [],
