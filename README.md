@@ -1,98 +1,115 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Secure File Platform - API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API para gestionar archivos de forma segura, con acceso según rol y área.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+**Stack:** NestJS 11 (CQRS), Prisma 7, PostgreSQL 16 y Docker.
 
-## Description
+**Ambiente de pruebas:** pendiente de publicar.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Requisitos
 
-## Project setup
+- Node.js 22
+- Docker Desktop
+
+## Instalación local
 
 ```bash
-$ npm install
+npm ci
+cp .env.example .env          # completar los valores
+docker compose up -d          # PostgreSQL
+npx prisma generate
+npx prisma migrate deploy     # tablas y datos de prueba
+npm run start:dev
 ```
 
-## Compile and run the project
+## Variables de entorno
+
+| Variable | Descripción | Por defecto |
+|---|---|---|
+| `NODE_ENV` | `development`, `test` o `production` | `development` |
+| `PORT` | Puerto de la API | `3000` |
+| `LOG_LEVEL` | Nivel de logs | `info` |
+| `DATABASE_URL` | Conexión a PostgreSQL | obligatoria |
+| `CORS_ORIGINS` | Orígenes permitidos | obligatoria |
+| `STORAGE_PATH` | Carpeta de archivos | `./storage` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Base de datos en Docker | - |
+
+## Ejecución con contenedores
+
+Crear `.env.prod` con `POSTGRES_USER`, `POSTGRES_PASSWORD` (solo letras y números), `POSTGRES_DB` y `CORS_ORIGINS`.
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
-## Run tests
+La API queda en `http://localhost:3009`. En producción debe publicarse con HTTPS, porque la cookie de sesión es `Secure`.
+
+## Usuarios de prueba
+
+Datos ficticios. Contraseña de todos: `Prueba.2026!`
+
+| Usuario | Rol |
+|---|---|
+| `admin@example.com` | Administrador |
+| `gerente@example.com` | Gerente (gestiona Finanzas) |
+| `jefe.finanzas@example.com` | Jefe de área |
+| `estandar.finanzas@example.com` | Estándar |
+| `estandar.operaciones@example.com` | Estándar |
+
+## Permisos
+
+| Rol | Ver y descargar | Eliminar | Historial |
+|---|---|---|---|
+| Estándar | Propios | Propios | No |
+| Jefe de área | Propios y de estándar de su área | Propios | No |
+| Gerente | Propios y de las áreas que gestiona | Propios y de sus áreas | Propio y de sus áreas |
+| Administrador | Todos | Todos | Todo |
+
+Todos pueden subir archivos. Solo el administrador gestiona usuarios, áreas y roles.
+
+## Endpoints
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/auth/login` | Iniciar sesión (`identifier`, `password`) |
+| POST | `/auth/logout` | Cerrar sesión |
+| GET | `/auth/me` | Usuario actual |
+| POST | `/files` | Subir archivo (campo `file`) |
+| GET | `/files` | Listar (`page`, `limit`, `search`) |
+| GET | `/files/:id/view` | Ver archivo |
+| GET | `/files/:id/download` | Descargar archivo |
+| DELETE | `/files/:id` | Eliminar (borrado lógico) |
+| GET | `/audit-logs` | Historial (`page`, `limit`, `action`) |
+| GET, POST, PATCH | `/users`, `/areas`, `/roles` | Administración |
+| GET | `/health` | Estado de base de datos y almacenamiento |
+
+## Archivos permitidos
+
+PDF, PNG, JPG/JPEG, DOCX y XLSX, con un máximo de 20 MB. El servidor valida que la extensión coincida con el contenido.
+
+## Seguridad
+
+- Contraseñas con argon2.
+- Sesión en cookie `HttpOnly` y `SameSite=Strict`, con duración de 8 horas.
+- Bloqueo tras 5 intentos fallidos por correo e IP durante 30 minutos.
+- Cabeceras de seguridad con Helmet.
+- Auditoría de accesos y operaciones sobre archivos.
+
+## Pruebas
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm test              # unitarias
+npm run test:e2e      # permisos por rol (requiere la base de datos)
+npm run test:cov      # cobertura
 ```
 
-## Deployment
+## Flujo de ramas
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+`feature/*` → `develop` → `quality-assurance` → `master`
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+El CI se ejecuta en cada Pull Request hacia `quality-assurance`.
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+## Supuestos
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- Visualizar un archivo se registra en auditoría como descarga.
+- Desactivar un área no impide que sus usuarios sigan subiendo archivos.
