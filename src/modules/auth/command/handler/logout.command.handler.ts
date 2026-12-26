@@ -1,13 +1,25 @@
+import { Logger } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { handleError } from 'src/database/helpers/handle-error';
+import { PrismaService } from 'src/database/prisma.service';
 import { hashToken } from '../../domain/helpers/session.helper';
 import { LogoutCommand } from '../impl/logout.command';
-import { PrismaService } from 'src/database/prisma.service';
 
 @CommandHandler(LogoutCommand)
 export class LogoutHandler implements ICommandHandler<LogoutCommand> {
+  private readonly logger = new Logger(LogoutHandler.name);
+
   constructor(private readonly prismaService: PrismaService) {}
 
-  async execute({ token, ip }: LogoutCommand): Promise<void> {
+  async execute(command: LogoutCommand): Promise<void> {
+    try {
+      return await this.logout(command);
+    } catch (error) {
+      handleError(error, this.logger, 'Error al cerrar sesión');
+    }
+  }
+
+  private async logout({ token, ip }: LogoutCommand): Promise<void> {
     const session = await this.prismaService.session.findUnique({
       where: { tokenHash: hashToken(token) },
       include: { user: true },
@@ -29,5 +41,6 @@ export class LogoutHandler implements ICommandHandler<LogoutCommand> {
         },
       }),
     ]);
+    this.logger.log(`Usuario ${session.userId} cerró sesión`);
   }
 }

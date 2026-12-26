@@ -1,4 +1,4 @@
-import { ArgumentsHost, Catch, ExceptionFilter } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { Prisma } from '../../generated/prisma/client';
 
@@ -10,11 +10,13 @@ const errors: Record<string, [number, string]> = {
 
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(PrismaExceptionFilter.name);
   catch(error: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
     const [statusCode, message] = errors[error.code] ?? [
       500,
       'Error interno del servidor',
     ];
+    this.logger.warn(`Prisma ${error.code} -> ${statusCode}`);
     host
       .switchToHttp()
       .getResponse<Response>()

@@ -1,83 +1,130 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { ResponseDto } from 'src/common/dto';
+import { handleError } from 'src/database/helpers/handle-error';
 import { PrismaService } from 'src/database/prisma.service';
 import { UserResponse, userSelect } from 'src/database/select/user.select';
+import { Prisma } from 'src/generated/prisma/client';
+import { UpdateUserDto } from '../../domain/dtos/update-user.dto';
 import { validateAssignment } from '../../domain/helpers/assignment.helper';
 import { UpdateUserCommand } from '../impl/update-user.command';
 
 @CommandHandler(UpdateUserCommand)
 export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
+  private readonly logger = new Logger(UpdateUserHandler.name);
+
   constructor(private readonly prismaService: PrismaService) {}
 
-  async execute({
-    userId,
-    data,
-    actorId,
-  }: UpdateUserCommand): Promise<ResponseDto<UserResponse>> {
-    const { roleId, areaId, managedAreaIds, ...userData } = data;
+  async execute(
+    command: UpdateUserCommand,
+  ): Promise<ResponseDto<UserResponse>> {
+    try {
+      const user = await this.updateUser(command);
 
-    const current = await this.prismaService.user.findUnique({
-      where: { id: userId },
+      this.logger.log(`Usuario ${user.id} actualizado por ${command.actorId}`);
+      return {
+        statusCode: 200,
+        message: 'Usuario actualizado correctamente',
+        data: user,
+      };
+    } catch (error) {
+      handleError(error, this.logger, 'Error al actualizar el usuario');
+    }
+  }
+
+  private async updateUser(command: UpdateUserCommand): Promise<UserResponse> {
+    const current = await this.findUser(command.userId);
+    this.assertAllowed(command, current);
+    const assignment = await this.buildAssignment(command.data, current);
+
+    return this.saveChanges(command, assignment);
+  }
+
+  private async findUser(
+    id: string,
+  ): Promise<Prisma.UserGetPayload<{ include: { managedAreas: true } }>> {
+    const user = await this.prismaService.user.findUnique({
+      where: { id },
       include: { managedAreas: true },
     });
-    if (!current) throw new NotFoundException('El usuario no existe');
+    if (!user) throw new NotFoundException('El usuario no existe');
+    return user;
+  }
 
-    const changesOwnRole = roleId !== undefined && roleId !== current.roleId;
-    if (current.id === actorId && (data.isActive === false || changesOwnRole)) {
+  /** El administrador no puede desactivarse ni cambiar su propio rol. */
+  private assertAllowed(
+    { data, actorId }: UpdateUserCommand,
+    current: Prisma.UserGetPayload<{ include: { managedAreas: true } }>,
+  ): void {
+    const changesRole =
+      data.roleId !== undefined && data.roleId !== current.roleId;
+
+    if (current.id === actorId && (data.isActive === false || changesRole)) {
       throw new ForbiddenException(
         'No puedes desactivarte ni cambiar tu propio rol',
       );
     }
+  }
 
-    const changesAssignment =
-      roleId !== undefined ||
-      areaId !== undefined ||
-      managedAreaIds !== undefined;
-    let assignment = {};
+  /** Calcula rol y áreas solo si la petición los cambia. */
+  private async buildAssignment(
+    { roleId, areaId, managedAreaIds }: UpdateUserDto,
+    current: Prisma.UserGetPayload<{ include: { managedAreas: true } }>,
+  ): Promise<Prisma.UserUncheckedUpdateInput> {
+    const changes = [roleId, areaId, managedAreaIds];
+    if (changes.every((value) => value === undefined)) return {};
 
-    if (changesAssignment) {
-      const role = await this.prismaService.role.findUnique({
-        where: { id: roleId ?? current.roleId },
-      });
-      if (!role) throw new BadRequestException('El rol no existe');
+    const role = await this.prismaService.role.findUnique({
+      where: { id: roleId ?? current.roleId },
+    });
+    if (!role) throw new BadRequestException('El rol no existe');
 
-      const newAreaId =
-        areaId !== undefined
-          ? areaId
-          : role.requiresArea
-            ? current.areaId
-            : null;
-      const newManagedIds =
-        managedAreaIds ??
-        (role.managesAreas ? current.managedAreas.map((m) => m.areaId) : []);
-      validateAssignment(role, newAreaId, newManagedIds);
+    const keptAreaId = role.requiresArea ? current.areaId : null;
+    const newAreaId = areaId !== undefined ? areaId : keptAreaId;
+    const keptManaged = role.managesAreas
+      ? current.managedAreas.map((m) => m.areaId)
+      : [];
+    const newManagedIds = managedAreaIds ?? keptManaged;
 
-      const areaIds = [
-        ...new Set([...newManagedIds, ...(newAreaId ? [newAreaId] : [])]),
-      ];
-      const activeAreas = await this.prismaService.area.count({
-        where: { id: { in: areaIds }, isActive: true },
-      });
-      if (activeAreas !== areaIds.length)
-        throw new BadRequestException('Alguna área no existe o está inactiva');
+    validateAssignment(role, newAreaId, newManagedIds);
+    await this.assertActiveAreas(
+      newAreaId ? [...newManagedIds, newAreaId] : newManagedIds,
+    );
 
-      assignment = {
-        roleId: role.id,
-        areaId: newAreaId,
-        managedAreas: {
-          deleteMany: {},
-          create: newManagedIds.map((id) => ({ areaId: id })),
-        },
-      };
+    return {
+      roleId: role.id,
+      areaId: newAreaId,
+      managedAreas: {
+        deleteMany: {},
+        create: newManagedIds.map((id) => ({ areaId: id })),
+      },
+    };
+  }
+
+  private async assertActiveAreas(areaIds: string[]): Promise<void> {
+    const unique = [...new Set(areaIds)];
+    const active = await this.prismaService.area.count({
+      where: { id: { in: unique }, isActive: true },
+    });
+    if (active !== unique.length) {
+      throw new BadRequestException('Alguna área no existe o está inactiva');
     }
+  }
 
-    const user = await this.prismaService.$transaction(async (tx) => {
-      if (data.isActive === false) {
+  /** Al desactivar, también se cierran sus sesiones. */
+  private saveChanges(
+    { userId, data }: UpdateUserCommand,
+    assignment: Prisma.UserUncheckedUpdateInput,
+  ): Promise<UserResponse> {
+    const { firstName, lastName, email, isActive } = data;
+
+    return this.prismaService.$transaction(async (tx) => {
+      if (isActive === false) {
         await tx.session.updateMany({
           where: { userId, revokedAt: null },
           data: { revokedAt: new Date() },
@@ -86,15 +133,9 @@ export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
 
       return tx.user.update({
         where: { id: userId },
-        data: { ...userData, ...assignment },
+        data: { firstName, lastName, email, isActive, ...assignment },
         select: userSelect,
       });
     });
-
-    return {
-      statusCode: 200,
-      message: 'Usuario actualizado correctamente',
-      data: user,
-    };
   }
 }
