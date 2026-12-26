@@ -1,7 +1,8 @@
+import { constants } from 'node:fs';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile, access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 @Injectable()
@@ -26,5 +27,11 @@ export class StorageService {
 
   async read(key: string): Promise<Buffer> {
     return readFile(join(this.root, key));
+  }
+
+  // comprobar que existe y permita leer y escribir
+  async verifyAccess(): Promise<void> {
+    await mkdir(this.root, { recursive: true });
+    await access(this.root, constants.R_OK | constants.W_OK);
   }
 }
