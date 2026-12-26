@@ -3,6 +3,6 @@
 		reverse_proxy api:3000
 	}
 	handle {
-		respond 404
+		reverse_proxy web:80
 	}
 }
