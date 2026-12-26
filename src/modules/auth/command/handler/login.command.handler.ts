@@ -58,6 +58,7 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
 
     const token = await this.openSession(user.id, actor);
     const { id, firstName, lastName, role } = user;
+    this.logger.log(`Usuario ${id} inició sesión`);
     return { token, user: { id, firstName, lastName, role: role.code } };
   }
 
