@@ -5,6 +5,8 @@ export interface EnvironmentVariables {
   PORT: number;
   LOG_LEVEL: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   CORS_ORIGINS: string;
+  DATABASE_URL: string;
+  STORAGE_PATH: string;
 }
 
 export const envValidationSchema = Joi.object<EnvironmentVariables>({
@@ -15,5 +17,7 @@ export const envValidationSchema = Joi.object<EnvironmentVariables>({
   LOG_LEVEL: Joi.string()
     .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
     .default('info'),
-  CORS_ORIGINS: Joi.string(),
+  CORS_ORIGINS: Joi.string().required(),
+  DATABASE_URL: Joi.string().required(),
+  STORAGE_PATH: Joi.string().default('./storage'),
 });
