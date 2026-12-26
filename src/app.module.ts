@@ -10,6 +10,7 @@ import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { StorageModule } from './storage/storage.module';
 import { FileModule } from './modules/file/file.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { FileModule } from './modules/file/file.module';
     AuthModule,
     FileModule,
     StorageModule,
+    AuditModule,
   ],
   controllers: [],
   providers: [],

@@ -10,7 +10,7 @@ import {
   Permission,
 } from 'src/common/permissions/permissions.policy';
 import { REQUIRED_PERMISSION } from '../decorators/require-permission.decorator';
-import { AuthRequest } from '../domain/auth-user';
+import { AuthRequest } from '../domain/interface/auth-user';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {

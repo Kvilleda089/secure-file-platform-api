@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { AuthRequest } from '../domain/auth-user';
+import { AuthRequest } from '../domain/interface/auth-user';
 
 export const CurrentUser = createParamDecorator(
   (_: unknown, context: ExecutionContext) =>

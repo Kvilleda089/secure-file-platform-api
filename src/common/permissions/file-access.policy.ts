@@ -1,5 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client';
-import type { AuthUser } from '../../modules/auth/domain/auth-user';
+import type { AuthUser } from '../../modules/auth/domain/interface/auth-user';
 import { ADMIN_LEVEL } from './permissions.policy';
 
 export function visibleFilesFilter(user: AuthUser): Prisma.FileWhereInput {

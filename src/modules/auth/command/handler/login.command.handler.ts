@@ -1,10 +1,12 @@
 import {
   HttpException,
   HttpStatus,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import * as argon2 from 'argon2';
+import { handleError } from 'src/database/helpers/handle-error';
 import { PrismaService } from 'src/database/prisma.service';
 import {
   createToken,
@@ -13,58 +15,78 @@ import {
   MAX_FAILED_ATTEMPTS,
   SESSION_TTL_MS,
 } from '../../domain/helpers/session.helper';
+import { LoginActor } from '../../domain/interface/login-actor.interface';
+import { LoginResult } from '../../domain/interface/login-result.interface';
 import { LoginCommand } from '../impl/login.command';
-
-export interface LoginResult {
-  token: string;
-  user: { id: string; firstName: string; lastName: string; role: string };
-}
 
 @CommandHandler(LoginCommand)
 export class LoginHandler implements ICommandHandler<LoginCommand> {
+  private readonly logger = new Logger(LoginHandler.name);
   // Se verifica cuando el usuario no existe, para que ambos casos tarden igual
   private readonly dummyHash = argon2.hash('usuario-inexistente');
 
   constructor(private readonly prismaService: PrismaService) {}
 
-  async execute({ data, ip }: LoginCommand): Promise<LoginResult> {
-    const { identifier, password } = data;
-    const value = identifier.trim();
+  async execute(command: LoginCommand): Promise<LoginResult> {
+    try {
+      return await this.login(command);
+    } catch (error) {
+      handleError(error, this.logger, 'Error al iniciar sesión');
+    }
+  }
 
-    const user = await this.prismaService.user.findUnique({
+  private async login({ data, ip }: LoginCommand): Promise<LoginResult> {
+    const value = data.identifier.trim();
+    const user = await this.findUser(value);
+
+    // El bloqueo usa el correo, para no dar 5 intentos extra con el username
+    const actor: LoginActor = {
+      actorEmail: user?.email ?? value.toLowerCase(),
+      actorUserId: user?.id,
+      actorAreaId: user?.areaId,
+      ipAddress: ip,
+    };
+    await this.assertNotLocked(actor);
+
+    const validPassword = await argon2.verify(
+      user?.passwordHash ?? (await this.dummyHash),
+      data.password,
+    );
+    if (!user || !validPassword || !user.isActive) {
+      return this.rejectLogin(actor);
+    }
+
+    const token = await this.openSession(user.id, actor);
+    const { id, firstName, lastName, role } = user;
+    return { token, user: { id, firstName, lastName, role: role.code } };
+  }
+
+  private findUser(value: string) {
+    return this.prismaService.user.findUnique({
       where: value.includes('@')
         ? { email: value.toLowerCase() }
         : { username: value.toUpperCase() },
       include: { role: true },
     });
+  }
 
-    // El bloqueo usa el correo, para no dar 5 intentos extra con el username
-    const email = user?.email ?? value.toLowerCase();
-    await this.assertNotLocked(email, ip);
+  private async rejectLogin(actor: LoginActor): Promise<never> {
+    await this.prismaService.auditLog.create({
+      data: { action: 'LOGIN_FAILED', ...actor },
+    });
+    throw new UnauthorizedException('Credenciales inválidas');
+  }
 
-    const validPassword = await argon2.verify(
-      user?.passwordHash ?? (await this.dummyHash),
-      password,
-    );
-    const actor = {
-      actorEmail: email,
-      actorUserId: user?.id,
-      actorAreaId: user?.areaId,
-      ipAddress: ip,
-    };
-
-    if (!user || !validPassword || !user.isActive) {
-      await this.prismaService.auditLog.create({
-        data: { action: 'LOGIN_FAILED', ...actor },
-      });
-      throw new UnauthorizedException('Credenciales inválidas');
-    }
-
+  /** Crea la sesión, registra el ingreso y devuelve el token. */
+  private async openSession(
+    userId: string,
+    actor: LoginActor,
+  ): Promise<string> {
     const token = createToken();
     await this.prismaService.$transaction([
       this.prismaService.session.create({
         data: {
-          userId: user.id,
+          userId,
           tokenHash: hashToken(token),
           expiresAt: new Date(Date.now() + SESSION_TTL_MS),
         },
@@ -73,14 +95,13 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
         data: { action: 'LOGIN', ...actor },
       }),
     ]);
-
-    const { id, firstName, lastName, role } = user;
-    return { token, user: { id, firstName, lastName, role: role.code } };
+    return token;
   }
 
   /** Cuenta los fallos por correo + IP desde el último ingreso correcto. */
-  private async assertNotLocked(email: string, ip: string): Promise<void> {
-    const where = { actorEmail: email, ipAddress: ip };
+  private async assertNotLocked(actor: LoginActor): Promise<void> {
+    const { actorEmail, ipAddress } = actor;
+    const where = { actorEmail, ipAddress };
     const windowStart = new Date(Date.now() - LOCK_WINDOW_MS);
     const lastLogin = await this.prismaService.auditLog.findFirst({
       where: { ...where, action: 'LOGIN', createdAt: { gt: windowStart } },
@@ -98,7 +119,7 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
     if (failures >= MAX_FAILED_ATTEMPTS) {
       // Se registra con detail para que no prolongue el bloqueo
       await this.prismaService.auditLog.create({
-        data: { action: 'LOGIN_FAILED', ...where, detail: 'BLOCKED' },
+        data: { action: 'LOGIN_FAILED', ...actor, detail: 'BLOCKED' },
       });
       throw new HttpException(
         'Demasiados intentos. Intenta más tarde',
