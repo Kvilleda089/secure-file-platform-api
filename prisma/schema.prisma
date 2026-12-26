@@ -28,6 +28,7 @@ model Area {
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   users     User[]
   managers  ManagerArea[]
+  files     File[]
 
   @@map("areas")
 }
@@ -45,10 +46,12 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  role         Role          @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  area         Area?         @relation(fields: [areaId], references: [id], onDelete: Restrict)
-  managedAreas ManagerArea[]
-  sessions     Session[]
+  role          Role          @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  area          Area?         @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  uploadedFiles File[]        @relation("FileUploader")
+  deletedFiles  File[]        @relation("FileDeleter")
+  managedAreas  ManagerArea[]
+  sessions      Session[]
 
   @@index([roleId])
   @@index([areaId])
@@ -114,4 +117,27 @@ model AuditLog {
   @@index([actorAreaId, createdAt])
   @@index([actorEmail, action, createdAt])
   @@map("audit_logs")
+}
+
+model File {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uploadedById String    @map("uploaded_by") @db.Uuid
+  areaId       String?   @map("area_id") @db.Uuid
+  originalName String    @map("original_name") @db.VarChar(255)
+  storageKey   String    @unique @map("storage_key") @db.VarChar(255)
+  mimeType     String    @map("mime_type") @db.VarChar(150)
+  sizeBytes    Int       @map("size_bytes")
+  sha256       String    @db.Char(64)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById  String?   @map("deleted_by") @db.Uuid
+
+  uploadedBy User  @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  deletedBy  User? @relation("FileDeleter", fields: [deletedById], references: [id], onDelete: Restrict)
+  area       Area? @relation(fields: [areaId], references: [id], onDelete: Restrict)
+
+  @@index([uploadedById, deletedAt])
+  @@index([areaId, deletedAt])
+  @@index([createdAt])
+  @@map("files")
 }
