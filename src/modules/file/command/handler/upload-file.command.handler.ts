@@ -10,6 +10,7 @@ import { UploadFileDto } from '../../domain/dtos/upload-file.dto';
 import { detectMimeType } from '../../domain/helpers/file-type.helper';
 import { UploadFileCommand } from '../impl/upload-file.command';
 import { NewFile } from '../../domain/interface/new-file.interface';
+import { buildFileAudit } from '../../domain/helpers/file-audit.helper';
 
 @CommandHandler(UploadFileCommand)
 export class UploadFileHandler implements ICommandHandler<UploadFileCommand> {
@@ -92,15 +93,10 @@ export class UploadFileHandler implements ICommandHandler<UploadFileCommand> {
         select: fileSelect,
       }),
       this.prismaService.auditLog.create({
-        data: {
-          action: 'FILE_UPLOAD',
-          actorUserId: user.id,
-          actorEmail: user.email,
-          actorAreaId: user.areaId,
-          fileId,
-          fileName: originalName,
-          ipAddress: ip,
-        },
+        data: buildFileAudit({ user, ip }, 'FILE_UPLOAD', {
+          id: fileId,
+          originalName,
+        }),
       }),
     ]);
 

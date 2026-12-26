@@ -24,3 +24,14 @@ export function visibleFilesFilter(user: AuthUser): Prisma.FileWhereInput {
 
   return { OR: rules };
 }
+
+// Eliminación de archivos: Jefe de area solo elimina propio
+export function deletableFilesFilter(user: AuthUser): Prisma.FileWhereInput {
+  const { id, managedAreaIds, role } = user;
+  if (role.hierarchyLevel >= ADMIN_LEVEL) return {};
+
+  const rules: Prisma.FileWhereInput[] = [{ uploadedById: id }];
+  if (managedAreaIds.length > 0) rules.push({ areaId: { in: managedAreaIds } });
+
+  return { OR: rules };
+}

@@ -7,6 +7,7 @@ import { AuditAction } from 'src/generated/prisma/client';
 import { StorageService } from 'src/storage/storage.service';
 import { FileContent } from '../../domain/interface/file-content.interface';
 import { GetFileContentQuery } from '../impl/get-file-content.query';
+import { buildFileAudit } from '../../domain/helpers/file-audit.helper';
 
 @QueryHandler(GetFileContentQuery)
 export class GetFileContentHandler implements IQueryHandler<GetFileContentQuery> {
@@ -64,20 +65,13 @@ export class GetFileContentHandler implements IQueryHandler<GetFileContentQuery>
   }
 
   private async saveAudit(
-    { fileId, user, ip }: GetFileContentQuery,
+    query: GetFileContentQuery,
     action: AuditAction,
-    fileName: string,
+    originalName: string,
   ): Promise<void> {
+    const file = { id: query.fileId, originalName };
     await this.prismaService.auditLog.create({
-      data: {
-        action,
-        actorUserId: user.id,
-        actorEmail: user.email,
-        actorAreaId: user.areaId,
-        fileId,
-        fileName,
-        ipAddress: ip,
-      },
+      data: buildFileAudit(query, action, file),
     });
   }
 }

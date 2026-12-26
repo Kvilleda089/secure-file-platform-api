@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   Controller,
+  Delete,
   Get,
   Header,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Req,
@@ -28,6 +30,7 @@ import {
   FileContentParamsDto,
 } from '../domain/dtos/file-content-params.dto';
 import { FileContent } from '../domain/interface/file-content.interface';
+import { DeleteFileCommand } from '../command/impl/delete-file.command';
 
 @Controller('files')
 export class FileController {
@@ -78,5 +81,16 @@ export class FileController {
       query,
     );
     return toStreamableFile(file, DISPOSITIONS[action]);
+  }
+
+  @Delete(':id')
+  deleteFile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.commandBus.execute(
+      new DeleteFileCommand(id, user, req.ip ?? '0.0.0.0'),
+    );
   }
 }
