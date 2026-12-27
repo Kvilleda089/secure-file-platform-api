@@ -63,7 +63,7 @@ Las flechas indican comunicación entre servicios y las líneas sin flecha, vol�
 
 ### Secuencia: descarga con validación de permisos
 
-![Secuencia de descarga](docs/Diagramas%20secuencias%20descarga.png)
+![Secuencia de descarga](docs/Diagrama%20Secuencia%20Descarga.png)
 
 ### Modelo de datos
 
@@ -83,7 +83,7 @@ El contenedor `web` se despliega desde el repositorio `secure-file-platform-web`
 
 ## Usuarios de prueba
 
-Datos ficticios. Contraseña de todos: `Prueba.2026!`
+Datos ficticios. Las contraseñas se entregan en documentación del proyecto.
 
 | Usuario | Rol |
 |---|---|
