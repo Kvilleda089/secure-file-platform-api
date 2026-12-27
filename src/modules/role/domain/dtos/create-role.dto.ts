@@ -18,7 +18,7 @@ export class CreateRoleDto {
 
   @IsInt()
   @Min(1)
-  @Max(4)
+  @Max(3)
   hierarchyLevel!: number;
 
   @IsBoolean()
