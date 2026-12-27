@@ -4,7 +4,7 @@ API para gestionar archivos de forma segura, con acceso según rol y área.
 
 **Stack:** NestJS 11 (CQRS), Prisma 7, PostgreSQL 16 y Docker.
 
-**Ambiente de pruebas:** pendiente de publicar.
+**Ambiente de pruebas:** https://secure-files-kv.westus3.cloudapp.azure.com
 
 ## Requisitos
 
@@ -33,16 +33,53 @@ npm run start:dev
 | `CORS_ORIGINS` | Orígenes permitidos | obligatoria |
 | `STORAGE_PATH` | Carpeta de archivos | `./storage` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Base de datos en Docker | - |
+| `DOMAIN` | Dominio público que usa Caddy (solo producción) | `localhost` |
+
+## Arquitectura
+
+### Contexto
+
+![Diagrama de contexto](docs/Diagrama%20contexto.png)
+
+### Contenedores
+
+![Diagrama de contenedores](docs/Diagrama%20contenedores.png)
+
+### Componentes del backend
+
+![Diagrama de componentes](docs/Diagrama%20componentes.png)
+
+Las flechas continuas muestran el recorrido de la petición y las punteadas, la consulta a las reglas de permisos.
+
+### Despliegue
+
+![Diagrama de despliegue](docs/Diagrama%20Despliegue.png)
+
+Las flechas indican comunicación entre servicios y las líneas sin flecha, volúmenes montados.
+
+### Secuencia: inicio de sesión
+
+![Secuencia de inicio de sesión](docs/Diagrama%20Secuencia%20Login.png)
+
+### Secuencia: descarga con validación de permisos
+
+![Secuencia de descarga](docs/Diagramas%20secuencias%20descarga.png)
+
+### Modelo de datos
+
+![Diagrama entidad-relación](docs/Diagrama%20ER.png)
 
 ## Ejecución con contenedores
 
-Crear `.env.prod` con `POSTGRES_USER`, `POSTGRES_PASSWORD` (solo letras y números), `POSTGRES_DB` y `CORS_ORIGINS`.
+Crear `.env.prod` con `POSTGRES_USER`, `POSTGRES_PASSWORD` (solo letras y números), `POSTGRES_DB`, `CORS_ORIGINS` y `DOMAIN`.
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
 La API queda en `http://localhost:3009`. En producción debe publicarse con HTTPS, porque la cookie de sesión es `Secure`.
+
+El contenedor `web` se despliega desde el repositorio `secure-file-platform-web`.
 
 ## Usuarios de prueba
 
@@ -68,6 +105,8 @@ Datos ficticios. Contraseña de todos: `Prueba.2026!`
 Todos pueden subir archivos. Solo el administrador gestiona usuarios, áreas y roles.
 
 ## Endpoints
+
+En el ambiente de pruebas, las rutas llevan el prefijo `/api` (por ejemplo, `/api/health`).
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -107,7 +146,8 @@ npm run test:cov      # cobertura
 
 `feature/*` → `develop` → `quality-assurance` → `master`
 
-El CI se ejecuta en cada Pull Request hacia `quality-assurance`.
+- El CI se ejecuta en cada Pull Request hacia `develop`, `quality-assurance` y `master`.
+- Al integrar en `master`, se vuelve a ejecutar el CI y, solo si todo pasa, el CD despliega en Azure.
 
 ## Supuestos
 

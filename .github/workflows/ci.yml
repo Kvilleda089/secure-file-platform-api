@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    branches: [quality-assurance]
+    branches: [develop, quality-assurance, master]
+  workflow_call:
 
 jobs:
   validate:

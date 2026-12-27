@@ -7,7 +7,10 @@ on:
 concurrency: deploy-production
 
 jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
   deploy:
+    needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Configurar SSH
