@@ -92,8 +92,15 @@ export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
     const newManagedIds = managedAreaIds ?? keptManaged;
 
     validateAssignment(role, newAreaId, newManagedIds);
+
+    // Solo se validan las áreas nuevas, no las que el usuario ya tenía
+    const previous = [
+      current.areaId,
+      ...current.managedAreas.map((m) => m.areaId),
+    ];
+    const assigned = newAreaId ? [...newManagedIds, newAreaId] : newManagedIds;
     await this.assertActiveAreas(
-      newAreaId ? [...newManagedIds, newAreaId] : newManagedIds,
+      assigned.filter((id) => !previous.includes(id)),
     );
 
     return {
